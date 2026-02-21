@@ -1,0 +1,360 @@
+================================================================================
+                        THE ZITAN - APPLICATION DOCUMENTATION
+                     In-House Condominium Food Ordering System
+================================================================================
+
+1. OVERVIEW
+--------------------------------------------------------------------------------
+
+The Zitan is a private food ordering and restaurant operations system built
+for a condominium-based restaurant. It allows tenants (residents) to order
+food for delivery to their unit or for pickup, and gives the restaurant owner
+and kitchen staff tools to manage orders, menu items, and daily operations.
+
+This is NOT a marketplace or multi-vendor platform. It is a single-restaurant,
+single-building ordering system designed to be simple, fast, and reliable.
+
+
+2. USERS & ROLES
+--------------------------------------------------------------------------------
+
+There are three types of users:
+
+  TENANTS (Residents)
+    - Access the ordering page at: /
+    - Browse the menu, add items to cart, and place orders
+    - Track order status in real time
+    - No login or account required
+
+  KITCHEN STAFF
+    - Access the kitchen dashboard at: /staff
+    - View incoming orders organized by status (New, Preparing, Ready)
+    - Advance orders through the status lifecycle
+    - No login required (intended for internal use on a kitchen tablet)
+
+  ADMIN (Restaurant Owner)
+    - Access the admin dashboard at: /admin
+    - Password-protected login
+    - Manage menu items and categories
+    - View and manage all orders
+    - Control restaurant settings (pause orders, set prep time)
+    - View daily analytics (order count, revenue, breakdowns)
+
+
+3. TECH STACK
+--------------------------------------------------------------------------------
+
+  Backend Framework    Python FastHTML (fasthtml.common) + Starlette
+  Frontend             Server-rendered HTML via FastHTML, vanilla JavaScript,
+                       vanilla CSS
+  Database             Supabase (PostgreSQL)
+  Image Storage        Supabase Storage (bucket: menu-images)
+  Python Version       3.11+
+  Dependencies         python-fasthtml, supabase, python-dotenv
+
+
+4. PROJECT STRUCTURE
+--------------------------------------------------------------------------------
+
+  zitan-resto/
+  |
+  |-- main.py                        All routes and API endpoints
+  |-- pyproject.toml                  Project config and dependencies
+  |-- CLAUDE.md                       Product and engineering guide
+  |-- .env                            Environment variables (not in repo)
+  |
+  |-- backend/
+  |   |-- services/
+  |       |-- supabase.py             All database operations and admin auth
+  |
+  |-- frontend/
+  |   |-- pages/
+  |       |-- tenant.py               Tenant ordering page (HTML structure)
+  |       |-- staff.py                Kitchen dashboard page (HTML structure)
+  |       |-- admin.py                Admin dashboard page (HTML structure)
+  |
+  |-- static/
+      |-- css/
+      |   |-- tenant.css              Styles for the tenant ordering page
+      |   |-- staff.css               Styles for the kitchen dashboard
+      |   |-- admin.css               Styles for the admin dashboard
+      |
+      |-- js/
+      |   |-- tenant.js               Client-side logic for tenant ordering
+      |   |-- staff.js                Client-side logic for kitchen dashboard
+      |   |-- admin.js                Client-side logic for admin dashboard
+      |
+      |-- image/
+          |-- logo.png                Restaurant logo
+          |-- logs.png                Header logo image
+
+
+5. DATABASE TABLES (Supabase)
+--------------------------------------------------------------------------------
+
+  orders
+    - id                  (int, auto-increment, primary key)
+    - order_number        (int, random 4-digit number)
+    - tracking_token      (uuid, for tenant order tracking)
+    - unit_number         (text, e.g., "12A")
+    - phone_number        (text, optional)
+    - email               (text, optional)
+    - delivery_notes      (text, optional)
+    - cutlery             (boolean, default false)
+    - order_type          (text: "delivery" or "pickup")
+    - payment_method      (text: "cash" or "gcash")
+    - gcash_ref           (text, optional, GCash reference number)
+    - items               (jsonb, array of ordered items)
+    - total               (numeric, order total in PHP)
+    - status              (text: "new", "preparing", "ready", "delivered")
+    - created_at          (timestamp)
+    - updated_at          (timestamp)
+
+  menu_items
+    - id                  (uuid, primary key)
+    - name                (text)
+    - description         (text, optional)
+    - price               (numeric)
+    - category            (text, references category name)
+    - image_url           (text, optional)
+    - is_available        (boolean, default true)
+    - created_at          (timestamp)
+
+  categories
+    - id                  (uuid, primary key)
+    - name                (text, slug format, e.g., "main-course")
+    - display_name        (text, e.g., "Main Course")
+    - emoji               (text, optional, e.g., "🍛")
+    - sort_order          (int, for display ordering)
+
+  restaurant_settings
+    - id                  (int, CHECK id = 1, single-row table)
+    - accepting_orders    (boolean)
+    - prep_time_minutes   (int, estimated prep time shown to customers)
+
+
+6. API ENDPOINTS
+--------------------------------------------------------------------------------
+
+  PUBLIC ENDPOINTS (no auth required)
+  ............................................................................
+
+    GET  /api/menu
+      Returns all available menu items (is_available = true).
+
+    GET  /api/categories
+      Returns all categories sorted by sort_order.
+
+    GET  /api/settings
+      Returns restaurant settings (accepting_orders, prep_time_minutes).
+
+    POST /api/orders
+      Create a new order.
+      Body: { unit_number, items, total, phone_number?, email?,
+              delivery_notes?, cutlery?, order_type?, payment_method?,
+              gcash_ref? }
+      Returns 503 if restaurant is not accepting orders.
+
+    GET  /api/orders
+      Returns all active (non-delivered) orders.
+
+    GET  /api/orders/{order_id}
+      Returns a single order by ID.
+
+    GET  /api/orders/track/{token}
+      Returns tenant-safe order data by tracking token.
+
+    POST /api/orders/{order_id}/advance
+      Advances the order to the next status in the lifecycle.
+
+  ADMIN ENDPOINTS (Bearer token required)
+  ............................................................................
+
+    POST /api/admin/auth
+      Login with password. Returns { token }.
+      Body: { password }
+
+    POST /api/admin/settings
+      Update restaurant settings.
+      Body: { accepting_orders?, prep_time_minutes? }
+
+    POST /api/admin/upload
+      Upload a menu item image. Returns { url }.
+      Body: multipart form with "file" field.
+      Accepts: JPG, PNG, WebP, GIF (max 5 MB).
+
+    GET  /api/admin/menu
+      Returns all menu items (including unavailable).
+
+    POST /api/admin/menu
+      Create a new menu item.
+      Body: { name, price, description?, category?, image_url?,
+              is_available? }
+
+    PUT  /api/admin/menu/{item_id}
+      Update a menu item.
+
+    DELETE /api/admin/menu/{item_id}
+      Delete a menu item.
+
+    POST /api/admin/menu/{item_id}/toggle
+      Toggle item availability.
+      Body: { is_available }
+
+    POST /api/admin/categories
+      Create a new category.
+      Body: { name?, display_name, emoji?, sort_order? }
+
+    PUT  /api/admin/categories/{cat_id}
+      Update a category.
+
+    DELETE /api/admin/categories/{cat_id}
+      Delete a category.
+
+    GET  /api/admin/orders/today
+      Returns all orders created today.
+
+    PUT  /api/admin/orders/{order_id}
+      Update editable fields on an order.
+      Allowed fields: unit_number, phone_number, email, delivery_notes,
+                      cutlery, order_type, payment_method, gcash_ref, status
+
+    POST /api/admin/orders/{order_id}/advance
+      Advance an order to the next status (admin version).
+
+
+7. ORDER LIFECYCLE
+--------------------------------------------------------------------------------
+
+  Orders move through these statuses in ONE direction only:
+
+    new  -->  preparing  -->  ready  -->  delivered
+
+  - No skipping steps
+  - No going backwards
+  - Status is advanced via the /advance endpoint
+  - Once "delivered", the order is no longer shown in active lists
+
+
+8. AUTHENTICATION
+--------------------------------------------------------------------------------
+
+  Admin authentication uses a simple password-based flow:
+
+    1. Owner enters the password on the /admin page
+    2. Server compares it against the ADMIN_PASSWORD env var
+    3. If correct, a random hex token is generated and stored in memory
+    4. Token is returned to the client and saved in sessionStorage
+    5. All admin API calls include the token as: Authorization: Bearer <token>
+    6. Tokens are invalidated when the server restarts
+
+  Staff and tenant pages require no authentication.
+
+
+9. ENVIRONMENT VARIABLES
+--------------------------------------------------------------------------------
+
+  Required variables in the .env file:
+
+    SUPABASE_URL            Your Supabase project URL
+    SUPABASE_SERVICE_KEY    Supabase service role key
+    ADMIN_PASSWORD          Password for the admin dashboard
+
+
+10. RUNNING THE APP
+--------------------------------------------------------------------------------
+
+  1. Install dependencies:
+       pip install python-fasthtml supabase python-dotenv
+
+     Or if using uv:
+       uv sync
+
+  2. Create a .env file with the required variables (see section 9).
+
+  3. Set up the Supabase database tables (see section 5).
+
+  4. Run the app:
+       python main.py
+
+     The server starts via FastHTML's serve() function.
+
+
+11. PAGES & FEATURES
+--------------------------------------------------------------------------------
+
+  TENANT PAGE (/)
+  ............................................................................
+
+    - Restaurant logo and branding header
+    - Search bar for filtering menu items
+    - Category tabs for browsing by food category
+    - Menu grid showing available items with images, names, prices
+    - Item detail modal with description and "Add to Cart"
+    - Cart summary bar (item count, total)
+    - 4-step order wizard:
+        Step 1: Review cart (items, subtotal, total)
+        Step 2: Delivery details (order type, unit number, contact, notes)
+        Step 3: Preferences (allergen acknowledgment, cutlery request)
+        Step 4: Payment method (Cash or GCash with reference number)
+    - Order status tracking screen with progress bar
+    - "Order Again" button after delivery
+
+  STAFF PAGE (/staff)
+  ............................................................................
+
+    - Kitchen dashboard with 3-column Kanban board
+    - Columns: New | Preparing | Ready
+    - Each order card shows order number, unit, items, and time
+    - One-tap button to advance order to next status
+    - Active order count in header
+    - Mobile tab switcher for small screens
+    - Auto-refreshes to show new orders
+
+  ADMIN PAGE (/admin)
+  ............................................................................
+
+    - Password login overlay
+    - 4 tabs: Orders, Menu, Analytics, Settings
+    - Orders tab:
+        * Filter by status (All, New, Preparing, Ready, Delivered)
+        * Search by order number, unit, or phone
+        * Order detail modal with full info and advance/print actions
+    - Menu tab:
+        * Category management (add, edit, delete categories)
+        * Menu item management (add, edit, delete, toggle availability)
+        * Image upload for menu items
+    - Analytics tab:
+        * Today's order count, revenue, active orders, delivered count
+        * Orders by status breakdown
+        * Revenue by payment method breakdown
+    - Settings tab:
+        * Toggle "Accepting Orders" on/off
+        * Adjust estimated prep time (shown to customers)
+    - Logout button
+
+
+12. CURRENCY & LOCALE
+--------------------------------------------------------------------------------
+
+  - Currency: Philippine Peso (PHP)
+  - Symbol: ₱
+  - Locale: en-PH
+  - Delivery fee: FREE (no delivery charges)
+
+
+13. DESIGN NOTES
+--------------------------------------------------------------------------------
+
+  - Brand color: Purple (#6A1B9A)
+  - Accent color: Green (#2E7D32)
+  - CSS variables defined in :root for consistent theming
+  - Mobile-first, responsive design
+  - Touch-friendly buttons and controls
+  - No complex navigation or hidden menus
+  - Large, readable text and clear labels
+
+
+================================================================================
+                              END OF DOCUMENTATION
+================================================================================
