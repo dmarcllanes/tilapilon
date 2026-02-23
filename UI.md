@@ -1,6 +1,6 @@
-# UI Design System — Zitan Resto
+# Tilapilon Cafe - UI Design System — Zitan Resto
 
-A complete reference of every design pattern, color, component, and layout used in this app.
+A complete reference of everyThis document outlines the core styling, components, and design guidelines for the Tilapilon Cafe Food Ordering App.
 Copy and adapt for other projects.
 
 ---
@@ -26,13 +26,11 @@ Copy and adapt for other projects.
 
 ```css
 :root {
-  --primary: #6A1B9A;
-  --primary-dark: #4A148C;
-  --primary-light: #9C4DCC;
-  --secondary: #2E7D32;
-  --secondary-light: #66BB6A;
-  --bg: #F9F7FB;
-  --surface: #FFFFFF;
+  --primary: #5D4037;
+  --primary-dark: #3E2723;
+  --primary-light: #8D6E63;
+  --bg: #C9C1AF;
+  --surface: #E8E2D6;
   --text: #1F1B24;
   --text-secondary: #6B6575;
   --border: #E4E0EC;
@@ -54,7 +52,7 @@ Copy and adapt for other projects.
 |------------|-----------|--------------|
 | New        | `#1565C0` | `#E3F2FD`   |
 | Preparing  | `#E65100` | `#FFF3E0`   |
-| Ready      | `#2E7D32` | `#E8F5E9`   |
+| Ready      | `#3E2723` | `#E8E2D6`   |
 | Delivered  | `#757575` | `#F5F5F5`   |
 
 ### Alert/Special Backgrounds
@@ -69,7 +67,7 @@ Copy and adapt for other projects.
 ### Header Gradient
 
 ```css
-background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 50%, var(--secondary) 100%);
+background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
 ```
 
 ---
@@ -380,9 +378,9 @@ No custom fonts. System fonts only.
 .toggle-option:hover { border-color: var(--primary-light); }
 .toggle-option.active {
   border-color: var(--primary);
-  background: #F3E5F5;
+  background: var(--surface);
   color: var(--primary);
-  box-shadow: 0 2px 8px rgba(106, 27, 154, 0.15);
+  box-shadow: 0 2px 8px rgba(93, 64, 55, 0.15);
 }
 ```
 
@@ -442,7 +440,7 @@ input, textarea {
 }
 input:focus, textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(106, 27, 154, 0.1);
+  box-shadow: 0 0 0 3px rgba(93, 64, 55, 0.1);
 }
 input::placeholder { color: #BDBDBD; }
 textarea { resize: vertical; min-height: 80px; }
@@ -679,7 +677,7 @@ textarea { resize: vertical; min-height: 80px; }
 }
 .status-badge.new        { background: #E3F2FD; color: #1565C0; }
 .status-badge.preparing  { background: #FFF3E0; color: #E65100; }
-.status-badge.ready      { background: #E8F5E9; color: #2E7D32; }
+.status-badge.ready      { background: #E8E2D6; color: #3E2723; }
 .status-badge.delivered  { background: #F5F5F5; color: #757575; }
 ```
 
@@ -697,7 +695,7 @@ textarea { resize: vertical; min-height: 80px; }
 }
 .tag-delivery { background: #E3F2FD; color: #1565C0; }
 .tag-pickup   { background: #FFF3E0; color: #E65100; }
-.tag-cash     { background: #E8F5E9; color: #2E7D32; }
+.tag-cash     { background: #E8E2D6; color: #3E2723; }
 .tag-gcash    { background: #E8EAF6; color: #283593; }
 ```
 
@@ -994,7 +992,7 @@ Default (mobile-first)   — 320px+
 |----------|--------------------------------------------------|
 | Inactive | Light bg, border, muted text                     |
 | Hover    | `border-color: var(--primary-light)`              |
-| Active   | Primary border, purple tint bg, primary text, shadow |
+| Active   | Primary border, light cream bg, primary text, shadow |
 
 ### Cards
 
@@ -1021,8 +1019,8 @@ Default (mobile-first)   — 320px+
 |--------------|------|
 | Menu         | 🍽️  |
 | Cart         | 🛒  |
-| Delivery     | 🚚  |
-| Pick Up      | 🏪  |
+| Dine-in      | 🍽️  |
+| Takeout      | 🥡  |
 | Cash         | 💵  |
 | GCash/Mobile | 📱  |
 | Cutlery      | 🍴  |
@@ -1073,13 +1071,16 @@ Default (mobile-first)   — 320px+
 ┌──────────────────────────────────┐
 │  ← Back  |  Your Order           │  ← Sticky
 ├──────────────────────────────────┤
-│  Wizard: ① Review ② Details …   │  ← Sticky
+│  ① Review ② Order Type ③ Details ④ Payment  │  ← Sticky
 ├──────────────────────────────────┤
 │  (max-width: 600px, centered)    │
 │                                  │
-│  Step 1: Cart items + summary    │
-│  Step 2: Order type, unit, contact│
-│  Step 3: Preferences (cutlery)   │
+│  Step 1: Cart items + total      │
+│  Step 2: Dine-in 🍽️ or Takeout 🥡 │
+│  Step 3: Respondent details      │
+│    Dine-in: table + name + notes │
+│    Takeout: name + phone + notes │
+│    Both: allergen ack, cutlery*  │
 │  Step 4: Payment + Place Order   │
 │                                  │
 │  [← Back]  [Next →]             │

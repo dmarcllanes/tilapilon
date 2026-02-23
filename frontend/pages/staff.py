@@ -6,14 +6,14 @@ def staff_page():
         Head(
             Meta(charset='UTF-8'),
             Meta(name='viewport', content='width=device-width, initial-scale=1.0'),
-            Title('Kitchen Dashboard - The Zitan'),
+            Title('Kitchen Dashboard - Tilapilon Cafe'),
             Link(rel='stylesheet', href='/static/css/staff.css'),
         ),
         Body(
             Header(
                 Div(
                     H1('Kitchen Dashboard'),
-                    P('The Zitan', cls='subtitle'),
+                    P('Tilapilon Cafe', cls='subtitle'),
                     cls='header-brand'
                 ),
                 Div(

@@ -28,7 +28,7 @@ def get_menu_items():
     res = (
         supabase
         .table("menu_items")
-        .select("id,name,description,price,category,image_url")
+        .select("id,name,description,price,category,image_url,variants")
         .eq("is_available", True)
         .order("created_at")
         .execute()
@@ -39,7 +39,7 @@ def get_menu_items():
 def create_order(unit_number: str, items: list, total: float,
                  phone_number: str = None, email: str = None,
                  delivery_notes: str = None,
-                 cutlery: bool = False, order_type: str = "delivery",
+                 cutlery: bool = False, order_type: str = "dine-in",
                  payment_method: str = "cash", gcash_ref: str = None):
     order_number = random.randint(1000, 9999)
     tracking_token = str(uuid.uuid4())
@@ -79,7 +79,7 @@ _TENANT_ORDER_FIELDS = "order_number,unit_number,items,total,status,order_type,p
 
 
 def get_order_by_token(token: str):
-    """Look up an order by its tracking token. Returns tenant-safe fields only."""
+    """Look up an order by its tracking token. Returns customer-safe fields only."""
     try:
         res = (
             supabase
@@ -206,7 +206,7 @@ def get_all_menu_items():
     res = (
         supabase
         .table("menu_items")
-        .select("id,name,description,price,category,image_url,is_available")
+        .select("id,name,description,price,category,image_url,variants,is_available")
         .order("created_at")
         .execute()
     )
@@ -225,14 +225,14 @@ def toggle_item_availability(item_id: str, is_available: bool):
 
 
 def create_menu_item(data: dict):
-    allowed = {"name", "description", "price", "category", "image_url", "is_available"}
+    allowed = {"name", "description", "price", "category", "image_url", "is_available", "variants"}
     row = {k: v for k, v in data.items() if k in allowed}
     res = supabase.table("menu_items").insert(row).execute()
     return res.data[0] if res.data else None
 
 
 def update_menu_item(item_id: str, data: dict):
-    allowed = {"name", "description", "price", "category", "image_url", "is_available"}
+    allowed = {"name", "description", "price", "category", "image_url", "is_available", "variants"}
     clean = {k: v for k, v in data.items() if k in allowed}
     if not clean:
         return None

@@ -1,19 +1,19 @@
 /* ========================================
    KITCHEN DASHBOARD
-   Consistent with admin/tenant design system
+   Consistent with admin/customer design system
    ======================================== */
 
 :root {
-    /* Brand Colors — same as admin/tenant */
-    --primary: #6A1B9A;
-    --primary-dark: #4A148C;
-    --primary-light: #9C4DCC;
+    /* Brand Colors — same as admin/customer */
+    --primary: #5D4037;
+    --primary-dark: #3E2723;
+    --primary-light: #8D6E63;
     --secondary: #2E7D32;
     --secondary-light: #66BB6A;
 
     /* Backgrounds */
-    --bg: #F9F7FB;
-    --surface: #FFFFFF;
+    --bg: #C9C1AF;
+    --surface: #E8E2D6;
 
     /* Text */
     --text: #1F1B24;
@@ -33,9 +33,9 @@
     --ready-bg: #E8F5E9;
 
     /* Shadows & Radius — shared tokens */
-    --shadow-sm: 0 2px 4px rgba(0,0,0,0.05);
-    --shadow: 0 4px 12px rgba(0,0,0,0.1);
-    --shadow-lg: 0 8px 24px rgba(0,0,0,0.15);
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
+    --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
     --radius-sm: 8px;
     --radius: 12px;
     --radius-lg: 16px;
@@ -63,11 +63,11 @@ body {
 }
 
 /* ========================================
-   HEADER — gradient matching admin/tenant
+   HEADER — gradient matching admin/customer
    ======================================== */
 
 .app-header {
-    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 65%, var(--secondary) 100%);
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
     color: white;
     padding: 1rem 1.25rem;
     display: flex;
@@ -101,7 +101,7 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255,255,255,0.2);
+    background: rgba(255, 255, 255, 0.2);
     backdrop-filter: blur(8px);
     color: white;
     font-weight: 700;
@@ -110,7 +110,7 @@ body {
     height: 1.75rem;
     padding: 0 0.5rem;
     border-radius: 50px;
-    border: 1px solid rgba(255,255,255,0.25);
+    border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 /* ========================================
@@ -209,9 +209,20 @@ body {
     font-size: 0.9375rem;
 }
 
-.col-header.new        { background: var(--new-bg);        color: var(--new); }
-.col-header.preparing   { background: var(--preparing-bg);  color: var(--preparing); }
-.col-header.ready       { background: var(--ready-bg);      color: var(--ready); }
+.col-header.new {
+    background: var(--new-bg);
+    color: var(--new);
+}
+
+.col-header.preparing {
+    background: var(--preparing-bg);
+    color: var(--preparing);
+}
+
+.col-header.ready {
+    background: var(--ready-bg);
+    color: var(--ready);
+}
 
 .col-count {
     display: inline-flex;
@@ -225,9 +236,20 @@ body {
     font-weight: 700;
 }
 
-.col-header.new .col-count        { background: var(--new);        color: white; }
-.col-header.preparing .col-count  { background: var(--preparing);  color: white; }
-.col-header.ready .col-count      { background: var(--ready);      color: white; }
+.col-header.new .col-count {
+    background: var(--new);
+    color: white;
+}
+
+.col-header.preparing .col-count {
+    background: var(--preparing);
+    color: white;
+}
+
+.col-header.ready .col-count {
+    background: var(--ready);
+    color: white;
+}
 
 /* Order list */
 .order-list {
@@ -308,12 +330,12 @@ body {
     gap: 0.25rem;
 }
 
-.tag-delivery {
-    background: #E3F2FD;
-    color: #1565C0;
+.tag-dinein {
+    background: #E8F5E9;
+    color: #2E7D32;
 }
 
-.tag-pickup {
+.tag-takeout {
     background: #FFF3E0;
     color: #E65100;
 }
@@ -430,9 +452,17 @@ body {
     transform: translateY(0);
 }
 
-.btn-advance.to-preparing { background: var(--preparing); }
-.btn-advance.to-ready     { background: var(--ready); }
-.btn-advance.to-delivered  { background: var(--primary); }
+.btn-advance.to-preparing {
+    background: var(--preparing);
+}
+
+.btn-advance.to-ready {
+    background: var(--ready);
+}
+
+.btn-advance.to-delivered {
+    background: var(--primary);
+}
 
 .btn-advance:disabled {
     opacity: 0.5;

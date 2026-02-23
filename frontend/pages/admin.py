@@ -6,7 +6,7 @@ def admin_page():
         Head(
             Meta(charset='UTF-8'),
             Meta(name='viewport', content='width=device-width, initial-scale=1.0'),
-            Title('Admin - The Zitan'),
+            Title('Admin - Tilapilon Cafe'),
             Link(rel='stylesheet', href='/static/css/admin.css'),
         ),
         Body(
@@ -35,7 +35,7 @@ def admin_page():
             Div(
                 Header(
                     Div(
-                        H1('The Zitan'),
+                        H1('Tilapilon Cafe'),
                         P('Admin Dashboard', cls='subtitle'),
                         cls='header-brand'
                     ),
@@ -239,6 +239,18 @@ def admin_page():
                             ),
                             Input(type='hidden', id='item-image'),
                             cls='form-group'
+                        ),
+                        # Variants builder
+                        Div(
+                            Div(
+                                Span('Option Groups', cls='variant-section-title'),
+                                P('Add size, temperature, or other customer choices.', cls='variant-hint'),
+                                cls='variant-section-header'
+                            ),
+                            Div(id='variant-groups-list', cls='variant-groups-list'),
+                            Button('+ Add Option Group', id='add-variant-group-btn',
+                                   type='button', cls='btn-add-group'),
+                            cls='form-group variant-builder'
                         ),
                         cls='modal-body'
                     ),

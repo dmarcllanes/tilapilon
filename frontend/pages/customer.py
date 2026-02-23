@@ -1,27 +1,28 @@
 from fasthtml.common import *
 
-def tenant_page():
+def customer_page():
     return Html(
     Head(
         Meta(charset='UTF-8'),
         Meta(name='viewport', content='width=device-width, initial-scale=1.0'),
-        Title('Zitan - Order Food'),
-        Link(rel='stylesheet', href='static/css/tenant.css'),
+        Title('Tilapilon Cafe - Order Food'),
+        Link(rel='stylesheet', href='static/css/customer.css'),
         Base(target='_blank')
     ),
     Body(
+        # === MENU SCREEN ===
         Div(
             Header(
                 Div(
                     Div(
                         Img(
                             src="static/image/logs.png",
-                            alt="Zitan Logo",
+                            alt="Tilapilon Cafe Logo",
                             cls="app-logo"
                         ),
                         Div(
-                            H1("The Zitan"),
-                            P("In-House Restaurant Delivery", cls="subtitle"),
+                            H1("Tilapilon Cafe"),
+                            P("Dine-in & Takeout", cls="subtitle"),
                             cls="brand-text"
                         ),
                         cls="header-top"
@@ -50,17 +51,10 @@ def tenant_page():
             ),
             Main(
                 Div(
-                    Div(
-                        id='category-tabs',
-                        cls='category-tabs'
-                    ),
+                    Div(id='category-tabs', cls='category-tabs'),
                     cls='sticky-nav'
                 ),
-
-                Div(
-                    id='menu-items',
-                    cls='menu-grid'
-                ),
+                Div(id='menu-items', cls='menu-grid'),
                 cls='menu-container'
             ),
             Div(
@@ -80,6 +74,8 @@ def tenant_page():
             id='menu-screen',
             cls='screen active'
         ),
+
+        # === CART / WIZARD SCREEN ===
         Div(
             Header(
                 Button(
@@ -104,14 +100,14 @@ def tenant_page():
                         Div(cls='wizard-line'),
                         Div(
                             Div('2', cls='wizard-dot'),
-                            Span('Details'),
+                            Span('Order Type'),
                             cls='wizard-indicator',
                             data_step='2'
                         ),
                         Div(cls='wizard-line'),
                         Div(
                             Div('3', cls='wizard-dot'),
-                            Span('Preferences'),
+                            Span('Details'),
                             cls='wizard-indicator',
                             data_step='3'
                         ),
@@ -138,99 +134,66 @@ def tenant_page():
                     cls='cart-empty-state hidden'
                 ),
                 Div(
+                    # --- Step 1: Review Cart ---
                     Div(
                         Div(
-                            id='cart-items',
-                            cls='cart-items'
-                        ),
-                        Div(
+                            Div(id='cart-items', cls='cart-items'),
                             Div(
-                                Span('Subtotal'),
-                                Span('₱0.00', id='subtotal'),
-                                cls='summary-row'
+                                Div(
+                                    Span('Subtotal'),
+                                    Span('₱0.00', id='subtotal'),
+                                    cls='summary-row'
+                                ),
+                                Div(
+                                    Span('Total'),
+                                    Span('₱0.00', id='cart-total-large'),
+                                    cls='summary-row total'
+                                ),
+                                cls='cart-summary-box'
                             ),
-                            Div(
-                                Span('Delivery Fee'),
-                                Span('FREE', cls='free'),
-                                cls='summary-row'
-                            ),
-                            Div(
-                                Span('Total'),
-                                Span('₱0.00', id='cart-total-large'),
-                                cls='summary-row total'
-                            ),
-                            cls='cart-summary-box'
                         ),
                         data_step='1',
                         cls='wizard-step active'
                     ),
+
+                    # --- Step 2: Order Type ---
                     Div(
                         Div(
-                            H3('Order Type'),
+                            H3('How would you like your order?'),
                             Div(
                                 Button(
-                                    Span('🚚'),
-                                    Span('Delivery'),
-                                    id='btn-delivery',
-                                    cls='order-type-option active',
-                                    data_value='delivery'
+                                    Span('🍽️', cls='type-card-icon'),
+                                    Div(
+                                        Span('Dine-in', cls='type-card-title'),
+                                        Span('Eat here at your table', cls='type-card-desc'),
+                                        cls='type-card-text'
+                                    ),
+                                    id='btn-dinein',
+                                    cls='order-type-card active',
+                                    data_value='dine-in'
                                 ),
                                 Button(
-                                    Span('🏪'),
-                                    Span('Pick Up'),
-                                    id='btn-pickup',
-                                    cls='order-type-option',
-                                    data_value='pickup'
+                                    Span('🥡', cls='type-card-icon'),
+                                    Div(
+                                        Span('Takeout', cls='type-card-title'),
+                                        Span('Take your food to go', cls='type-card-desc'),
+                                        cls='type-card-text'
+                                    ),
+                                    id='btn-takeout',
+                                    cls='order-type-card',
+                                    data_value='takeout'
                                 ),
-                                cls='order-type-toggle'
+                                cls='order-type-cards'
                             ),
                             cls='order-type-section'
-                        ),
-                        Div(
-                            H3('Delivery Details', id='details-heading'),
-                            Div(
-                                Label('Unit Number *', fr='unit-number'),
-                                Input(type='text', id='unit-number', placeholder='e.g., 12A', maxlength='10'),
-                                cls='input-group'
-                            ),
-                            Div(
-                                Label('Contact Method (optional)'),
-                                Div(
-                                    Button('Phone', id='btn-contact-phone',
-                                           cls='contact-option active', data_value='phone'),
-                                    Button('Email', id='btn-contact-email',
-                                           cls='contact-option', data_value='email'),
-                                    cls='contact-toggle'
-                                ),
-                                Div(
-                                    Div(
-                                        Span('+63', cls='phone-prefix'),
-                                        Input(type='tel', id='phone-number',
-                                              placeholder='9XX XXX XXXX', maxlength='12'),
-                                        cls='phone-input-wrap'
-                                    ),
-                                    id='contact-phone-group'
-                                ),
-                                Div(
-                                    Input(type='email', id='email-address',
-                                          placeholder='you@example.com'),
-                                    id='contact-email-group',
-                                    cls='hidden'
-                                ),
-                                cls='input-group'
-                            ),
-                            Div(
-                                Label('Delivery Notes (optional)', fr='delivery-notes', id='notes-label'),
-                                Textarea(id='delivery-notes', rows='2', placeholder='Any special instructions...'),
-                                cls='input-group',
-                                id='notes-group'
-                            ),
-                            cls='delivery-section'
                         ),
                         data_step='2',
                         cls='wizard-step'
                     ),
+
+                    # --- Step 3: Your Details ---
                     Div(
+                        # Allergen warning (always shown)
                         Div(
                             Div(
                                 Span('⚠️', cls='warning-icon'),
@@ -251,6 +214,42 @@ def tenant_page():
                             ),
                             cls='allergy-warning'
                         ),
+                        # Respondent details (adapts to order type)
+                        Div(
+                            H3('Your Details', id='details-heading'),
+                            # Table number — shown for dine-in, hidden for takeout
+                            Div(
+                                Label('Table Number *', fr='table-number'),
+                                Input(type='text', id='table-number', placeholder='e.g., 3 or T3', maxlength='10'),
+                                cls='input-group',
+                                id='table-number-group'
+                            ),
+                            # Name — always required
+                            Div(
+                                Label('Your Name *', fr='customer-name'),
+                                Input(type='text', id='customer-name', placeholder='e.g., Maria', maxlength='50'),
+                                cls='input-group'
+                            ),
+                            # Phone — shown for takeout, hidden for dine-in
+                            Div(
+                                Label('Phone Number (optional)', fr='phone-number'),
+                                Div(
+                                    Span('+63', cls='phone-prefix'),
+                                    Input(type='tel', id='phone-number', placeholder='9XX XXX XXXX', maxlength='12'),
+                                    cls='phone-input-wrap'
+                                ),
+                                cls='input-group hidden',
+                                id='phone-number-group'
+                            ),
+                            # Notes — always optional
+                            Div(
+                                Label('Special Requests (optional)', fr='delivery-notes'),
+                                Textarea(id='delivery-notes', rows='2', placeholder='Any special instructions...'),
+                                cls='input-group'
+                            ),
+                            cls='delivery-section'
+                        ),
+                        # Cutlery — shown for takeout only
                         Div(
                             H3('Order Requests'),
                             Div(
@@ -270,11 +269,14 @@ def tenant_page():
                                 ),
                                 cls='cutlery-request'
                             ),
-                            cls='order-requests'
+                            cls='order-requests hidden',
+                            id='cutlery-section'
                         ),
                         data_step='3',
                         cls='wizard-step'
                     ),
+
+                    # --- Step 4: Payment ---
                     Div(
                         Div(
                             H3('Payment Method'),
@@ -296,7 +298,7 @@ def tenant_page():
                                 cls='payment-toggle'
                             ),
                             Div(
-                                P('Pay with cash upon delivery/pick up.', id='cash-note'),
+                                P('Pay with cash upon billing or at pickup.', id='cash-note'),
                                 cls='payment-note',
                                 id='cash-info'
                             ),
@@ -305,7 +307,7 @@ def tenant_page():
                                 Div(
                                     P('GCash Number', cls='gcash-label'),
                                     P('0917 XXX XXXX', id='gcash-number', cls='gcash-value'),
-                                    P('Zitan Restaurant', cls='gcash-name'),
+                                    P('Tilapilon Cafe', cls='gcash-name'),
                                     cls='gcash-details'
                                 ),
                                 P('Please send the exact amount and keep your receipt.', cls='gcash-reminder'),
@@ -323,6 +325,7 @@ def tenant_page():
                         data_step='4',
                         cls='wizard-step'
                     ),
+
                     id='wizard-steps',
                     cls='wizard-steps'
                 ),
@@ -337,6 +340,8 @@ def tenant_page():
             id='cart-screen',
             cls='screen'
         ),
+
+        # === STATUS SCREEN ===
         Div(
             Header(
                 H2('Order Status'),
@@ -369,13 +374,13 @@ def tenant_page():
                         ),
                         Div(
                             Div('3', cls='p-dot'),
-                            Span('On the way'),
+                            Span('On its way'),
                             data_step='3',
                             cls='p-step'
                         ),
                         Div(
                             Div('4', cls='p-dot'),
-                            Span('Delivered'),
+                            Span('Served'),
                             data_step='4',
                             cls='p-step'
                         ),
@@ -391,11 +396,11 @@ def tenant_page():
                     ),
                     Div(
                         Span('Order Type'),
-                        Strong('Delivery', id='status-order-type'),
+                        Strong('Dine-in', id='status-order-type'),
                         cls='info-row'
                     ),
                     Div(
-                        Span('Delivering to', id='status-unit-label'),
+                        Span('Table', id='status-unit-label'),
                         Strong('--', id='delivery-unit'),
                         cls='info-row'
                     ),
@@ -423,6 +428,8 @@ def tenant_page():
             id='status-screen',
             cls='screen'
         ),
+
+        # === EDIT MODAL ===
         Div(
             Div(cls='modal-overlay'),
             Div(
@@ -455,6 +462,8 @@ def tenant_page():
             id='edit-modal',
             cls='modal hidden'
         ),
+
+        # === ITEM DETAIL MODAL ===
         Div(
             Div(cls='modal-overlay', id='detail-overlay'),
             Div(
@@ -470,6 +479,8 @@ def tenant_page():
                     ),
                     P('', id='detail-description', cls='detail-description'),
                     P('', id='detail-price', cls='detail-price'),
+                    # Variant selectors (rendered dynamically by JS when item has variants)
+                    Div(id='detail-variants', cls='detail-variants'),
                     cls='modal-body'
                 ),
                 Div(
@@ -481,7 +492,7 @@ def tenant_page():
             id='item-detail-modal',
             cls='modal hidden'
         ),
-        Script(src='static/js/tenant.js')
+        Script(src='static/js/customer.js')
     ),
     lang='en'
 )

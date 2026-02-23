@@ -41,6 +41,7 @@ let refreshTimer = null;
 let editingItemId = null;
 let editingCatId = null;
 let viewingOrderId = null;
+let variantGroups = [];  // [ { name, required, options: [{ label, price_add }] } ]
 
 // DOM
 const els = {
@@ -96,6 +97,8 @@ const els = {
     removeImageBtn: document.getElementById('remove-image-btn'),
     saveItemBtn: document.getElementById('save-item-btn'),
     deleteItemBtn: document.getElementById('delete-item-btn'),
+    addVariantGroupBtn: document.getElementById('add-variant-group-btn'),
+    variantGroupsList: document.getElementById('variant-groups-list'),
     // Order modal
     orderModal: document.getElementById('order-modal'),
     orderModalOverlay: document.getElementById('order-modal-overlay'),
@@ -277,10 +280,12 @@ function renderSettings() {
 // ========================================
 
 function renderMenu(items) {
-    els.menuList.innerHTML = items.map(item => `
+    els.menuList.innerHTML = items.map(item => {
+        const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+        return `
         <div class="menu-item-row ${item.is_available ? '' : 'unavailable'}" data-id="${item.id}">
             <div class="menu-item-info" data-id="${item.id}" data-action="edit-item">
-                <span class="menu-item-name">${escapeHtml(item.name)}</span>
+                <span class="menu-item-name">${escapeHtml(item.name)}${hasVariants ? ' <span class="variant-badge">Options</span>' : ''}</span>
                 <span class="menu-item-meta">
                     <span class="menu-item-price">${formatPrice(item.price)}</span>
                     &middot; ${escapeHtml(item.category)}
@@ -294,7 +299,7 @@ function renderMenu(items) {
                 </label>
             </div>
         </div>
-    `).join('');
+    `}).join('');
 }
 
 // ========================================
@@ -478,8 +483,8 @@ function renderOrders() {
                     <span class="status-badge ${order.status}">${order.status}</span>
                 </div>
                 <div class="order-card-middle">
-                    <span class="order-card-unit">Unit ${escapeHtml(order.unit_number)}</span>
-                    <span class="order-card-type">${order.order_type === 'pickup' ? 'Pick Up' : 'Delivery'}</span>
+                    <span class="order-card-unit">${order.order_type === 'dine-in' ? 'Table ' : ''}${escapeHtml(order.unit_number)}</span>
+                    <span class="order-card-type">${order.order_type === 'takeout' ? 'Takeout' : 'Dine-in'}</span>
                     <span class="order-card-time">${formatTime(order.created_at)}</span>
                 </div>
                 <div class="order-card-bottom">
@@ -571,15 +576,17 @@ function openOrderModal(orderId) {
     // Items
     els.orderModalItems.innerHTML = order.items.map(item => `
         <div class="order-modal-item">
-            <span><span class="qty">${item.quantity}x</span> ${escapeHtml(item.name)}</span>
+            <span><span class="qty">${item.quantity}x</span> ${escapeHtml(item.name)}${item.variant_label ? ` <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:400">(${escapeHtml(item.variant_label)})</span>` : ''}</span>
             <span>${formatPrice(item.price * item.quantity)}</span>
         </div>
         ${item.notes ? `<div class="order-modal-item"><span class="item-notes">"${escapeHtml(item.notes)}"</span></div>` : ''}
     `).join('');
 
     // Details
-    els.orderModalType.textContent = order.order_type === 'pickup' ? 'Pick Up' : 'Delivery';
-    els.orderModalUnit.textContent = order.unit_number;
+    els.orderModalType.textContent = order.order_type === 'takeout' ? 'Takeout' : 'Dine-in';
+    els.orderModalUnit.textContent = order.order_type === 'dine-in'
+        ? `Table ${order.unit_number}`
+        : order.unit_number;
 
     // Phone row
     if (order.phone_number) {
@@ -644,15 +651,18 @@ function printReceipt() {
 
     const itemsHtml = order.items.map(item => {
         const lineTotal = item.price * item.quantity;
+        const variantStr = item.variant_label ? `<br><small style="color:#888">${item.variant_label}</small>` : '';
+        const notesStr = item.notes ? `<br><small style="color:#888">${item.notes}</small>` : '';
         return `
             <tr>
-                <td style="padding:6px 0;border-bottom:1px solid #eee">${item.quantity}x ${item.name}${item.notes ? '<br><small style="color:#888">' + item.notes + '</small>' : ''}</td>
+                <td style="padding:6px 0;border-bottom:1px solid #eee">${item.quantity}x ${item.name}${variantStr}${notesStr}</td>
                 <td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap">${CURRENCY}${Number(lineTotal).toFixed(2)}</td>
             </tr>`;
     }).join('');
 
     const payLabel = order.payment_method === 'gcash' ? 'GCash' : 'Cash';
-    const typeLabel = order.order_type === 'pickup' ? 'Pick Up' : 'Delivery';
+    const typeLabel = order.order_type === 'takeout' ? 'Takeout' : 'Dine-in';
+    const unitLabel = order.order_type === 'dine-in' ? `Table ${order.unit_number}` : order.unit_number;
     const phoneLine = order.phone_number
         ? `<tr><td style="color:#555">Phone</td><td>${order.phone_number}</td></tr>` : '';
     const emailLine = order.email
@@ -688,7 +698,7 @@ function printReceipt() {
 </head>
 <body>
     <div class="header">
-        <h1>The Zitan</h1>
+        <h1>Tilapilon Cafe</h1>
         <p>Order Receipt</p>
     </div>
 
@@ -698,7 +708,7 @@ function printReceipt() {
             <tr><td style="color:#555">Date</td><td>${dateStr}</td></tr>
             <tr><td style="color:#555">Time</td><td>${timeStr}</td></tr>
             <tr><td style="color:#555">Type</td><td>${typeLabel}</td></tr>
-            <tr><td style="color:#555">Unit</td><td>${order.unit_number}</td></tr>
+            <tr><td style="color:#555">${order.order_type === 'dine-in' ? 'Table' : 'Name'}</td><td>${unitLabel}</td></tr>
             ${phoneLine}
             ${emailLine}
             <tr><td style="color:#555">Payment</td><td>${payLabel}</td></tr>
@@ -722,7 +732,7 @@ function printReceipt() {
 
     <div class="footer">
         <p>Thank you for your order!</p>
-        <p>The Zitan Restaurant</p>
+        <p>Tilapilon Cafe</p>
     </div>
 
     <script>window.onload=function(){window.print();}<\/script>
@@ -775,6 +785,7 @@ function openItemModal(item) {
         els.itemImage.value = item.image_url || '';
         els.deleteItemBtn.classList.remove('hidden');
         showImagePreview(item.image_url);
+        loadVariantBuilder(item.variants || []);
     } else {
         editingItemId = null;
         els.itemModalTitle.textContent = 'Add Menu Item';
@@ -785,6 +796,7 @@ function openItemModal(item) {
         els.itemImage.value = '';
         els.deleteItemBtn.classList.add('hidden');
         showImagePreview(null);
+        loadVariantBuilder([]);
     }
     els.itemModal.classList.remove('hidden');
 }
@@ -799,6 +811,104 @@ function showImagePreview(url) {
         els.imagePreview.classList.add('hidden');
         els.removeImageBtn.classList.add('hidden');
     }
+}
+
+// ========================================
+// VARIANT BUILDER
+// ========================================
+
+function loadVariantBuilder(variants) {
+    variantGroups = variants ? JSON.parse(JSON.stringify(variants)) : [];
+    renderVariantBuilder();
+}
+
+function renderVariantBuilder() {
+    if (!els.variantGroupsList) return;
+
+    if (variantGroups.length === 0) {
+        els.variantGroupsList.innerHTML = '<p class="variant-empty">No option groups. Add one below if this item has choices.</p>';
+        return;
+    }
+
+    els.variantGroupsList.innerHTML = variantGroups.map((group, gi) => `
+        <div class="variant-group" data-group="${gi}">
+            <div class="variant-group-header">
+                <input class="variant-group-name" type="text" value="${escapeHtml(group.name || '')}"
+                       placeholder="Group name (e.g. Size)"
+                       oninput="updateGroupName(${gi}, this.value)">
+                <label class="variant-required-label">
+                    <input type="checkbox" ${group.required ? 'checked' : ''}
+                           onchange="updateGroupRequired(${gi}, this.checked)">
+                    Required
+                </label>
+                <button type="button" class="btn-remove-group" onclick="removeVariantGroup(${gi})">&times;</button>
+            </div>
+            <div class="variant-options-list">
+                ${group.options.map((opt, oi) => `
+                    <div class="variant-option" data-option="${oi}">
+                        <input class="variant-opt-label" type="text" value="${escapeHtml(opt.label || '')}"
+                               placeholder="Option (e.g. Large)"
+                               oninput="updateOptionLabel(${gi}, ${oi}, this.value)">
+                        <span class="variant-opt-sep">+</span>
+                        <input class="variant-opt-price" type="number" value="${opt.price_add || 0}"
+                               min="0" step="1" placeholder="0"
+                               oninput="updateOptionPrice(${gi}, ${oi}, this.value)">
+                        <button type="button" class="btn-remove-option" onclick="removeVariantOption(${gi}, ${oi})">&times;</button>
+                    </div>
+                `).join('')}
+            </div>
+            <button type="button" class="btn-add-option" onclick="addVariantOption(${gi})">+ Add Option</button>
+        </div>
+    `).join('');
+}
+
+function updateGroupName(gi, val) { variantGroups[gi].name = val; }
+function updateGroupRequired(gi, val) { variantGroups[gi].required = val; }
+function updateOptionLabel(gi, oi, val) { variantGroups[gi].options[oi].label = val; }
+function updateOptionPrice(gi, oi, val) { variantGroups[gi].options[oi].price_add = parseFloat(val) || 0; }
+
+function addVariantGroup() {
+    variantGroups.push({ name: '', required: false, options: [{ label: '', price_add: 0 }] });
+    renderVariantBuilder();
+    // Focus on the new group's name input
+    const groups = els.variantGroupsList.querySelectorAll('.variant-group-name');
+    if (groups.length > 0) groups[groups.length - 1].focus();
+}
+
+function removeVariantGroup(gi) {
+    variantGroups.splice(gi, 1);
+    renderVariantBuilder();
+}
+
+function addVariantOption(gi) {
+    variantGroups[gi].options.push({ label: '', price_add: 0 });
+    renderVariantBuilder();
+    // Focus on the new option's label input
+    const group = els.variantGroupsList.querySelectorAll('.variant-group')[gi];
+    if (group) {
+        const opts = group.querySelectorAll('.variant-opt-label');
+        if (opts.length > 0) opts[opts.length - 1].focus();
+    }
+}
+
+function removeVariantOption(gi, oi) {
+    variantGroups[gi].options.splice(oi, 1);
+    renderVariantBuilder();
+}
+
+function getVariantsFromBuilder() {
+    // Collect current DOM values (inputs may have changed without oninput firing on paste)
+    return variantGroups
+        .filter(g => g.name.trim())  // skip unnamed groups
+        .map(g => ({
+            name: g.name.trim(),
+            required: g.required,
+            options: g.options.filter(o => o.label.trim()).map(o => ({
+                label: o.label.trim(),
+                price_add: parseFloat(o.price_add) || 0,
+            })),
+        }))
+        .filter(g => g.options.length > 0);  // skip groups with no valid options
 }
 
 async function uploadImage(file) {
@@ -849,7 +959,8 @@ async function saveItem() {
             image_url = uploaded;
         }
 
-        const body = { name, description, price, category, image_url };
+        const variants = getVariantsFromBuilder();
+        const body = { name, description, price, category, image_url, variants: variants.length > 0 ? variants : null };
 
         let res;
         if (editingItemId) {
@@ -1066,6 +1177,9 @@ els.menuList.addEventListener('click', async (e) => {
 
 // Add item button
 els.addItemBtn.addEventListener('click', () => openItemModal(null));
+
+// Variant builder
+els.addVariantGroupBtn.addEventListener('click', addVariantGroup);
 
 // Category management
 els.addCategoryBtn.addEventListener('click', () => openCatModal(null));

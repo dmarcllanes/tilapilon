@@ -1,9 +1,9 @@
 // ========================================
-// Zitan - FOOD ORDERING APP
+// Tilapilon Cafe - FOOD ORDERING APP
 // ========================================
 
 const CURRENCY = '₱';
-const TRACKING_KEY = 'zitan_tracking_token';
+const TRACKING_KEY = 'tilapilon_tracking_token';
 
 function formatPrice(amount) {
     return `${CURRENCY}${amount.toLocaleString('en-PH', {
@@ -49,17 +49,45 @@ async function checkRestaurantStatus() {
 
 
 // App State
-let cart = {}; // { itemId: { quantity, notes } }
+let cart = {};
 let currentCategory = 'all';
 let searchQuery = '';
 let editingItemId = null;
 let currentOrder = null;
-let contactMethod = 'phone'; // 'phone' or 'email'
-let cutleryPreference = 'none'; // 'none' or 'with'
-let orderType = 'delivery'; // 'delivery' or 'pickup'
-let paymentMethod = 'cash'; // 'cash' or 'gcash'
+let cutleryPreference = 'none';   // 'none' or 'with' (takeout only)
+let orderType = 'dine-in';        // 'dine-in' or 'takeout'
+let paymentMethod = 'cash';       // 'cash' or 'gcash'
 let currentWizardStep = 1;
 const WIZARD_TOTAL_STEPS = 4;
+
+// ========================================
+// CART KEY HELPERS (variant support)
+// ========================================
+// Non-variant cart key:  itemId (UUID)
+// Variant cart key:      itemId::variantSig (e.g. "uuid::Large,Cold")
+// Cart entry for variants: { quantity, notes, price, variantLabel }
+
+function getCartBaseId(cartKey) {
+    const idx = cartKey.indexOf('::');
+    return idx === -1 ? cartKey : cartKey.substring(0, idx);
+}
+
+function getMenuItemFromCartKey(cartKey) {
+    const baseId = getCartBaseId(cartKey);
+    return menuItems.find(m => String(m.id) === String(baseId)) || null;
+}
+
+function getCartEntryPrice(cartKey, cartEntry) {
+    if (cartEntry.price !== undefined) return cartEntry.price;
+    const menuItem = getMenuItemFromCartKey(cartKey);
+    return menuItem ? menuItem.price : 0;
+}
+
+function getMenuItemCartQuantity(itemId) {
+    return Object.entries(cart).reduce((sum, [key, entry]) => {
+        return getCartBaseId(key) === String(itemId) ? sum + entry.quantity : sum;
+    }, 0);
+}
 
 // DOM Elements
 const screens = {
@@ -76,9 +104,9 @@ const elements = {
     cartTotal: document.getElementById('cart-total'),
     cartTotalLarge: document.getElementById('cart-total-large'),
     subtotal: document.getElementById('subtotal'),
-    unitNumber: document.getElementById('unit-number'),
+    tableNumber: document.getElementById('table-number'),
+    customerName: document.getElementById('customer-name'),
     phoneNumber: document.getElementById('phone-number'),
-    emailAddress: document.getElementById('email-address'),
     deliveryNotes: document.getElementById('delivery-notes'),
     placeOrderBtn: document.getElementById('place-order-btn'),
     viewCartBtn: document.getElementById('view-cart-btn'),
@@ -135,18 +163,17 @@ async function init() {
             if (res.ok) {
                 const order = await res.json();
                 if (order.status === 'delivered') {
-                    // Order already delivered — clear token, show menu
                     localStorage.removeItem(TRACKING_KEY);
                 } else {
-                    // Resume status screen
                     currentOrder = {
                         trackingToken: order.tracking_token,
                         orderNumber: order.order_number,
                         unitNumber: order.unit_number,
+                        customerName: order.email || '',
                         items: order.items,
                         total: order.total,
                         status: order.status,
-                        orderType: order.order_type || 'delivery',
+                        orderType: order.order_type || 'dine-in',
                         paymentMethod: order.payment_method || 'cash'
                     };
                     showScreen('status');
@@ -154,11 +181,10 @@ async function init() {
                     startStatusPolling();
                 }
             } else {
-                // Token invalid (404) — clear it
                 localStorage.removeItem(TRACKING_KEY);
             }
         } catch {
-            // Network error — keep token, will retry on next load
+            // Network error — keep token, retry on next load
         }
     }
 }
@@ -182,7 +208,6 @@ function renderCategoryTabs() {
 // MENU FUNCTIONS
 // ========================================
 function renderMenu() {
-    // When searching, ignore category filter so results come from all categories
     let filteredItems;
     if (searchQuery) {
         filteredItems = menuItems;
@@ -210,9 +235,8 @@ function renderMenu() {
     }
 
     elements.menuItems.innerHTML = filteredItems.map(item => {
-        const cartItem = cart[item.id];
-        const quantity = cartItem ? cartItem.quantity : 0;
-        
+        const quantity = getMenuItemCartQuantity(item.id);
+
         return `
             <div class="food-card" data-id="${item.id}">
                 <div class="food-image">
@@ -241,7 +265,6 @@ function renderMenu() {
 function filterMenu(category) {
     currentCategory = category;
 
-    // Update tab buttons
     const tabContainer = document.getElementById('category-tabs');
     if (tabContainer) {
         tabContainer.querySelectorAll('.tab-btn').forEach(btn => {
@@ -255,59 +278,53 @@ function filterMenu(category) {
 // ========================================
 // CART FUNCTIONS
 // ========================================
-function addToCart(itemId) {
-    if (!cart[itemId]) {
-        cart[itemId] = { quantity: 0, notes: '' };
+function addToCart(cartKey) {
+    if (!cart[cartKey]) {
+        cart[cartKey] = { quantity: 0, notes: '' };
     }
-    cart[itemId].quantity++;
-    
+    cart[cartKey].quantity++;
+
     renderMenu();
     updateCartSummary();
-    
-    // Animate cart summary
+
     elements.cartSummary.style.animation = 'none';
     setTimeout(() => {
         elements.cartSummary.style.animation = '';
     }, 10);
 }
 
-function removeFromCart(itemId) {
-    if (cart[itemId] && cart[itemId].quantity > 0) {
-        cart[itemId].quantity--;
-        if (cart[itemId].quantity === 0) {
-            delete cart[itemId];
+function addVariantItemToCart(itemId, price, variantLabel, variantSig) {
+    const cartKey = `${itemId}::${variantSig}`;
+    if (!cart[cartKey]) {
+        cart[cartKey] = { quantity: 0, notes: '', price, variantLabel };
+    }
+    cart[cartKey].quantity++;
+
+    renderMenu();
+    updateCartSummary();
+
+    elements.cartSummary.style.animation = 'none';
+    setTimeout(() => {
+        elements.cartSummary.style.animation = '';
+    }, 10);
+}
+
+function removeFromCart(cartKey) {
+    if (cart[cartKey] && cart[cartKey].quantity > 0) {
+        cart[cartKey].quantity--;
+        if (cart[cartKey].quantity === 0) {
+            delete cart[cartKey];
         }
     }
-    
+
     renderMenu();
     renderCart();
     updateCartSummary();
-}
-
-function updateCartItemQuantity(itemId, newQuantity) {
-    if (newQuantity <= 0) {
-        delete cart[itemId];
-    } else {
-        if (!cart[itemId]) {
-            cart[itemId] = { quantity: 0, notes: '' };
-        }
-        cart[itemId].quantity = newQuantity;
-    }
-    
-    renderMenu();
-    renderCart();
-    updateCartSummary();
-}
-
-function updateCartItemNotes(itemId, notes) {
-    if (cart[itemId]) {
-        cart[itemId].notes = notes;
-    }
 }
 
 function clearCart() {
     if (Object.keys(cart).length === 0) return;
-    
+
     if (confirm('Are you sure you want to clear your cart?')) {
         cart = {};
         renderMenu();
@@ -319,27 +336,25 @@ function clearCart() {
 function getCartTotals() {
     let totalItems = 0;
     let totalPrice = 0;
-    
-    Object.entries(cart).forEach(([id, item]) => {
-        if (item.quantity > 0) {
-            const menuItem = menuItems.find(m => String(m.id) === String(id));
-            totalItems += item.quantity;
-            totalPrice += menuItem.price * item.quantity;
+
+    Object.entries(cart).forEach(([key, entry]) => {
+        if (entry.quantity > 0) {
+            totalItems += entry.quantity;
+            totalPrice += getCartEntryPrice(key, entry) * entry.quantity;
         }
     });
-    
+
     return { totalItems, totalPrice };
 }
 
 function updateCartSummary() {
     const { totalItems, totalPrice } = getCartTotals();
-    
+
     elements.cartCount.textContent = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
     elements.cartTotal.textContent = formatPrice(totalPrice);
     elements.subtotal.textContent = formatPrice(totalPrice);
     elements.cartTotalLarge.textContent = formatPrice(totalPrice);
 
-    
     if (totalItems > 0) {
         elements.cartSummary.classList.remove('hidden');
     } else {
@@ -348,9 +363,9 @@ function updateCartSummary() {
 }
 
 function renderCart() {
-    const cartItemIds = Object.keys(cart).filter(id => cart[id].quantity > 0);
+    const activeEntries = Object.entries(cart).filter(([, e]) => e.quantity > 0);
 
-    if (cartItemIds.length === 0) {
+    if (activeEntries.length === 0) {
         elements.cartItems.classList.add('hidden');
         elements.cartEmptyState.classList.remove('hidden');
         elements.placeOrderBtn.disabled = true;
@@ -360,39 +375,40 @@ function renderCart() {
         elements.cartEmptyState.classList.add('hidden');
         showWizardUI(true);
 
-        elements.cartItems.innerHTML = cartItemIds.map(id => {
-            const item = menuItems.find(m => String(m.id) === String(id));
-            const cartItem = cart[id];
-            const itemTotal = item.price * cartItem.quantity;
+        elements.cartItems.innerHTML = activeEntries.map(([key, entry]) => {
+            const menuItem = getMenuItemFromCartKey(key);
+            if (!menuItem) return '';
+            const price = getCartEntryPrice(key, entry);
+            const itemTotal = price * entry.quantity;
+            // Encode the cart key safely for data attribute
+            const safeKey = encodeURIComponent(key);
 
             return `
-                <div class="cart-item" data-id="${item.id}">
-                    <div class="cart-item-image"><img src="${item.image_url || '/static/images/placeholder.png'}" alt="${item.name}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)"></div>
+                <div class="cart-item" data-id="${safeKey}">
+                    <div class="cart-item-image"><img src="${menuItem.image_url || '/static/images/placeholder.png'}" alt="${menuItem.name}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)"></div>
                     <div class="cart-item-details">
-                        <h4 class="cart-item-name">${item.name}</h4>
-                        ${cartItem.notes ? `<p class="cart-item-notes">"${cartItem.notes}"</p>` : ''}
+                        <h4 class="cart-item-name">${menuItem.name}</h4>
+                        ${entry.variantLabel ? `<p class="cart-item-variant">${entry.variantLabel}</p>` : ''}
+                        ${entry.notes ? `<p class="cart-item-notes">"${entry.notes}"</p>` : ''}
                         <p class="cart-item-price">${formatPrice(itemTotal)}</p>
                     </div>
                     <div class="cart-item-qty">
-                        <button class="qty-btn" data-id="${item.id}" data-action="decrease">−</button>
-                        <span class="qty-value">${cartItem.quantity}</span>
-                        <button class="qty-btn" data-id="${item.id}" data-action="increase">+</button>
+                        <button class="qty-btn" data-id="${safeKey}" data-action="decrease">−</button>
+                        <span class="qty-value">${entry.quantity}</span>
+                        <button class="qty-btn" data-id="${safeKey}" data-action="increase">+</button>
                     </div>
                 </div>
             `;
         }).join('');
 
-        const gcashValid = paymentMethod !== 'gcash' || document.getElementById('gcash-ref').value.trim();
-        elements.placeOrderBtn.disabled = !elements.unitNumber.value.trim() || !document.getElementById('allergen-ack').checked || !gcashValid;
+        updatePlaceOrderState();
     }
 }
 
 function updatePlaceOrderState() {
     const hasItems = Object.keys(cart).some(id => cart[id].quantity > 0);
-    const unitFilled = elements.unitNumber.value.trim();
-    const allergenChecked = document.getElementById('allergen-ack').checked;
     const gcashValid = paymentMethod !== 'gcash' || document.getElementById('gcash-ref').value.trim();
-    elements.placeOrderBtn.disabled = !hasItems || !unitFilled || !allergenChecked || !gcashValid;
+    elements.placeOrderBtn.disabled = !hasItems || !gcashValid;
 }
 
 // ========================================
@@ -412,12 +428,10 @@ const wizardElements = {
 function goToWizardStep(step) {
     currentWizardStep = step;
 
-    // Show/hide steps
     document.querySelectorAll('.wizard-step').forEach(el => {
         el.classList.toggle('active', parseInt(el.dataset.step) === step);
     });
 
-    // Update indicators
     wizardElements.indicators.forEach(ind => {
         const s = parseInt(ind.dataset.step);
         ind.classList.remove('active', 'completed');
@@ -431,31 +445,20 @@ function goToWizardStep(step) {
         }
     });
 
-    // Update lines
     wizardElements.lines.forEach((line, i) => {
-        // line i sits between step i+1 and step i+2
         line.classList.toggle('completed', (i + 1) < step);
     });
 
-    // Back button visibility
     if (step === 1) {
         wizardElements.backBtn.classList.add('hidden');
     } else {
         wizardElements.backBtn.classList.remove('hidden');
     }
 
-    // Next button: hide on last step (Place Order button is there)
     if (step === WIZARD_TOTAL_STEPS) {
         wizardElements.nextBtn.classList.add('hidden');
     } else {
         wizardElements.nextBtn.classList.remove('hidden');
-    }
-
-    // Show nav (Back visible from step 2, Next visible until step 3)
-    if (step === WIZARD_TOTAL_STEPS && step === 1) {
-        wizardElements.nav.classList.add('hidden');
-    } else {
-        wizardElements.nav.classList.remove('hidden');
     }
 
     window.scrollTo(0, 0);
@@ -472,19 +475,28 @@ function validateWizardStep(step) {
             return true;
         }
         case 2: {
-            const unit = elements.unitNumber.value.trim();
-            if (!unit) {
-                alert('Please enter your unit number.');
-                elements.unitNumber.focus();
-                return false;
-            }
+            // Order type is always pre-selected; nothing extra to validate
             return true;
         }
         case 3: {
-            const checked = document.getElementById('allergen-ack').checked;
-            if (!checked) {
+            const allergenChecked = document.getElementById('allergen-ack').checked;
+            if (!allergenChecked) {
                 alert('Please acknowledge the food allergy warning before continuing.');
                 return false;
+            }
+            const name = elements.customerName.value.trim();
+            if (!name) {
+                alert('Please enter your name.');
+                elements.customerName.focus();
+                return false;
+            }
+            if (orderType === 'dine-in') {
+                const table = elements.tableNumber.value.trim();
+                if (!table) {
+                    alert('Please enter your table number.');
+                    elements.tableNumber.focus();
+                    return false;
+                }
             }
             return true;
         }
@@ -522,17 +534,18 @@ function showWizardUI(show) {
 // ========================================
 // EDIT MODAL FUNCTIONS
 // ========================================
-function openEditModal(itemId) {
-    const item = menuItems.find(m => m.id === parseInt(itemId));
-    const cartItem = cart[itemId];
-    
-    if (!item || !cartItem) return;
-    
-    editingItemId = itemId;
-    elements.editItemName.textContent = item.name;
-    elements.editQuantity.textContent = cartItem.quantity;
-    elements.editNotes.value = cartItem.notes || '';
-    
+function openEditModal(encodedKey) {
+    const cartKey = decodeURIComponent(encodedKey);
+    const menuItem = getMenuItemFromCartKey(cartKey);
+    const cartEntry = cart[cartKey];
+
+    if (!menuItem || !cartEntry) return;
+
+    editingItemId = cartKey;
+    elements.editItemName.textContent = menuItem.name + (cartEntry.variantLabel ? ` — ${cartEntry.variantLabel}` : '');
+    elements.editQuantity.textContent = cartEntry.quantity;
+    elements.editNotes.value = cartEntry.notes || '';
+
     elements.editModal.classList.remove('hidden');
 }
 
@@ -549,17 +562,18 @@ function updateEditQuantity(change) {
 
 function saveEditChanges() {
     if (!editingItemId) return;
-    
+
+    const cartKey = editingItemId;  // editingItemId is already the cart key
     const newQuantity = parseInt(elements.editQuantity.textContent);
     const newNotes = elements.editNotes.value.trim();
-    
+
     if (newQuantity === 0) {
-        delete cart[editingItemId];
+        delete cart[cartKey];
     } else {
-        cart[editingItemId].quantity = newQuantity;
-        cart[editingItemId].notes = newNotes;
+        cart[cartKey].quantity = newQuantity;
+        cart[cartKey].notes = newNotes;
     }
-    
+
     renderMenu();
     renderCart();
     updateCartSummary();
@@ -568,7 +582,7 @@ function saveEditChanges() {
 
 function removeItemFromModal() {
     if (!editingItemId) return;
-    
+
     if (confirm('Remove this item from your cart?')) {
         delete cart[editingItemId];
         renderMenu();
@@ -582,24 +596,92 @@ function removeItemFromModal() {
 // ITEM DETAIL MODAL FUNCTIONS
 // ========================================
 let detailItemId = null;
+let detailSelectedVariants = {};  // groupIndex → optionIndex
 
 function openItemDetail(itemId) {
     const item = menuItems.find(m => String(m.id) === String(itemId));
     if (!item) return;
 
     detailItemId = itemId;
+    detailSelectedVariants = {};
+
     elements.detailName.textContent = item.name;
     elements.detailImage.src = item.image_url || '/static/images/placeholder.png';
     elements.detailImage.alt = item.name;
     elements.detailDescription.textContent = item.description || '';
-    elements.detailPrice.textContent = formatPrice(item.price);
+
+    const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+    renderDetailVariants(item);
+    updateDetailPrice(item);
 
     elements.itemDetailModal.classList.remove('hidden');
+}
+
+function renderDetailVariants(item) {
+    const container = document.getElementById('detail-variants');
+    if (!container) return;
+
+    const variants = item.variants;
+    if (!Array.isArray(variants) || variants.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = variants.map((group, gi) => `
+        <div class="detail-variant-group">
+            <div class="detail-variant-label">
+                ${group.name}${group.required ? ' <span class="variant-required-tag">Required</span>' : ''}
+            </div>
+            <div class="detail-variant-options">
+                ${group.options.map((opt, oi) => `
+                    <button type="button"
+                            class="variant-opt-btn"
+                            data-group="${gi}"
+                            data-option="${oi}"
+                            onclick="selectDetailVariant(${gi}, ${oi})">
+                        ${opt.label}${opt.price_add > 0 ? ` <span class="variant-opt-price-tag">+${CURRENCY}${opt.price_add}</span>` : ''}
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+    `).join('');
+}
+
+function selectDetailVariant(groupIndex, optionIndex) {
+    detailSelectedVariants[groupIndex] = optionIndex;
+
+    // Update button active states for this group
+    document.querySelectorAll(`.variant-opt-btn[data-group="${groupIndex}"]`).forEach(btn => {
+        btn.classList.toggle('selected', parseInt(btn.dataset.option) === optionIndex);
+    });
+
+    const item = menuItems.find(m => String(m.id) === String(detailItemId));
+    if (item) updateDetailPrice(item);
+}
+
+function calcDetailPrice(item) {
+    let price = item.price;
+    const variants = item.variants;
+    if (Array.isArray(variants)) {
+        variants.forEach((group, gi) => {
+            const selectedOi = detailSelectedVariants[gi];
+            if (selectedOi !== undefined && group.options[selectedOi]) {
+                price += group.options[selectedOi].price_add || 0;
+            }
+        });
+    }
+    return price;
+}
+
+function updateDetailPrice(item) {
+    const price = calcDetailPrice(item);
+    elements.detailPrice.textContent = formatPrice(price);
 }
 
 function closeItemDetail() {
     elements.itemDetailModal.classList.add('hidden');
     detailItemId = null;
+    detailSelectedVariants = {};
 }
 
 // ========================================
@@ -618,28 +700,21 @@ function showScreen(screenName) {
 // ORDER FUNCTIONS
 // ========================================
 async function placeOrder() {
-    // Re-check restaurant status before placing order
     await checkRestaurantStatus();
     if (restaurantSettings && !restaurantSettings.accepting_orders) {
         alert('Sorry, the restaurant is not accepting orders right now. Please try again later.');
         return;
     }
 
-    const unitNumber = elements.unitNumber.value.trim().toUpperCase();
-    const rawPhone = elements.phoneNumber.value.trim().replace(/\s+/g, '');
-    const phoneNumber = (contactMethod === 'phone' && rawPhone)
-        ? (rawPhone.startsWith('+') ? rawPhone : '+63' + rawPhone.replace(/^0/, ''))
-        : '';
-    const emailValue = (contactMethod === 'email') ? elements.emailAddress.value.trim() : '';
-    const deliveryNotes = elements.deliveryNotes.value.trim();
-
-    if (!unitNumber) {
-        alert('Please enter your unit number');
+    const allergenChecked = document.getElementById('allergen-ack').checked;
+    if (!allergenChecked) {
+        alert('Please acknowledge the food allergy warning before placing your order.');
         return;
     }
 
-    if (!document.getElementById('allergen-ack').checked) {
-        alert('Please acknowledge the food allergy warning before placing your order.');
+    const name = elements.customerName.value.trim();
+    if (!name) {
+        alert('Please enter your name.');
         return;
     }
 
@@ -650,22 +725,49 @@ async function placeOrder() {
         return;
     }
 
+    // Build payload: unit_number holds table (dine-in) or name (takeout)
+    let unitNumberPayload, emailPayload, phonePayload;
+
+    if (orderType === 'dine-in') {
+        const table = elements.tableNumber.value.trim().toUpperCase();
+        if (!table) {
+            alert('Please enter your table number.');
+            elements.tableNumber.focus();
+            return;
+        }
+        unitNumberPayload = table;   // table number → unit_number field
+        emailPayload = name;          // customer name → email field
+        phonePayload = null;
+    } else {
+        unitNumberPayload = name;     // customer name → unit_number field (primary ID for takeout)
+        emailPayload = null;
+        const rawPhone = elements.phoneNumber.value.trim().replace(/\s+/g, '');
+        phonePayload = rawPhone
+            ? (rawPhone.startsWith('+') ? rawPhone : '+63' + rawPhone.replace(/^0/, ''))
+            : null;
+    }
+
+    const deliveryNotes = elements.deliveryNotes.value.trim();
+
     const orderItems = Object.entries(cart)
-        .filter(([_, item]) => item.quantity > 0)
-        .map(([id, item]) => {
-            const menuItem = menuItems.find(m => String(m.id) === String(id));
+        .filter(([, entry]) => entry.quantity > 0)
+        .map(([key, entry]) => {
+            const menuItem = getMenuItemFromCartKey(key);
+            if (!menuItem) return null;
+            const price = getCartEntryPrice(key, entry);
             return {
                 id: menuItem.id,
                 name: menuItem.name,
-                price: menuItem.price,
-                quantity: item.quantity,
-                notes: item.notes
+                price,
+                quantity: entry.quantity,
+                notes: entry.notes || null,
+                variant_label: entry.variantLabel || null,
             };
-        });
+        })
+        .filter(Boolean);
 
     const total = orderItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
-    // Disable button while sending
     elements.placeOrderBtn.disabled = true;
     elements.placeOrderBtn.textContent = 'Placing order...';
 
@@ -674,11 +776,11 @@ async function placeOrder() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                unit_number: unitNumber,
-                phone_number: phoneNumber || null,
-                email: emailValue || null,
+                unit_number: unitNumberPayload,
+                phone_number: phonePayload,
+                email: emailPayload,
                 delivery_notes: deliveryNotes || null,
-                cutlery: cutleryPreference === 'with',
+                cutlery: orderType === 'takeout' && cutleryPreference === 'with',
                 order_type: orderType,
                 payment_method: paymentMethod,
                 gcash_ref: paymentMethod === 'gcash' ? gcashRef : null,
@@ -694,51 +796,21 @@ async function placeOrder() {
 
         const order = await res.json();
 
-        // Save tracking token for persistence across refreshes
         localStorage.setItem(TRACKING_KEY, order.tracking_token);
 
         currentOrder = {
             trackingToken: order.tracking_token,
             orderNumber: order.order_number,
-            unitNumber: order.unit_number,
+            unitNumber: order.unit_number,      // table (dine-in) or name (takeout)
+            customerName: order.email || '',    // name for dine-in (stored in email)
             items: order.items,
             total: order.total,
             status: order.status,
-            orderType: order.order_type || 'delivery',
+            orderType: order.order_type || 'dine-in',
             paymentMethod: order.payment_method || 'cash'
         };
 
-        // Reset cart and form
-        cart = {};
-        elements.unitNumber.value = '';
-        elements.phoneNumber.value = '';
-        elements.emailAddress.value = '';
-        contactMethod = 'phone';
-        document.getElementById('btn-contact-phone').classList.add('active');
-        document.getElementById('btn-contact-email').classList.remove('active');
-        document.getElementById('contact-phone-group').classList.remove('hidden');
-        document.getElementById('contact-email-group').classList.add('hidden');
-        elements.deliveryNotes.value = '';
-        document.getElementById('allergen-ack').checked = false;
-        cutleryPreference = 'none';
-        document.getElementById('btn-no-cutlery').classList.add('active');
-        document.getElementById('btn-with-cutlery').classList.remove('active');
-        orderType = 'delivery';
-        document.getElementById('btn-delivery').classList.add('active');
-        document.getElementById('btn-pickup').classList.remove('active');
-        document.getElementById('details-heading').textContent = 'Delivery Details';
-        document.getElementById('notes-group').classList.remove('hidden');
-        paymentMethod = 'cash';
-        document.getElementById('btn-cash').classList.add('active');
-        document.getElementById('btn-gcash').classList.remove('active');
-        document.getElementById('cash-info').classList.remove('hidden');
-        document.getElementById('gcash-info').classList.add('hidden');
-        document.getElementById('gcash-ref').value = '';
-        currentWizardStep = 1;
-        updateCartSummary();
-        renderMenu();
-
-        // Show status screen and start polling
+        resetForm();
         showScreen('status');
         renderOrderStatus();
         startStatusPolling();
@@ -750,29 +822,62 @@ async function placeOrder() {
     }
 }
 
+function resetForm() {
+    cart = {};
+
+    // Clear inputs
+    elements.tableNumber.value = '';
+    elements.customerName.value = '';
+    elements.phoneNumber.value = '';
+    elements.deliveryNotes.value = '';
+    document.getElementById('allergen-ack').checked = false;
+
+    // Reset to dine-in
+    orderType = 'dine-in';
+    document.getElementById('btn-dinein').classList.add('active');
+    document.getElementById('btn-takeout').classList.remove('active');
+    document.getElementById('table-number-group').classList.remove('hidden');
+    document.getElementById('phone-number-group').classList.add('hidden');
+    document.getElementById('cutlery-section').classList.add('hidden');
+
+    // Reset cutlery
+    cutleryPreference = 'none';
+    document.getElementById('btn-no-cutlery').classList.add('active');
+    document.getElementById('btn-with-cutlery').classList.remove('active');
+
+    // Reset payment
+    paymentMethod = 'cash';
+    document.getElementById('btn-cash').classList.add('active');
+    document.getElementById('btn-gcash').classList.remove('active');
+    document.getElementById('cash-info').classList.remove('hidden');
+    document.getElementById('gcash-info').classList.add('hidden');
+    document.getElementById('gcash-ref').value = '';
+
+    currentWizardStep = 1;
+    updateCartSummary();
+    renderMenu();
+}
+
 const STATUS_MAP = {
-    'new':       { step: 1, text: 'Order Received',  icon: '📋', message: 'Your order has been received!' },
-    'preparing': { step: 2, text: 'Preparing Your Order', icon: '🍳', message: 'The kitchen is working on it!' },
-    'ready':     { step: 3, text: 'Ready for Delivery', icon: '✅', message: 'Your order is ready!' },
-    'delivered': { step: 4, text: 'Delivered',        icon: '🍽️', message: 'Enjoy your meal!' }
+    'new':       { step: 1, text: 'Order Received',        icon: '📋', message: 'Your order has been received!' },
+    'preparing': { step: 2, text: 'Preparing Your Order',  icon: '🍳', message: 'The kitchen is working on it!' },
+    'ready':     { step: 3, text: 'Your Order is Ready!',  icon: '✅', message: 'Your food is ready!' },
+    'delivered': { step: 4, text: 'Done!',                 icon: '🍽️', message: 'Enjoy your meal!' }
 };
 
 let statusPollTimer = null;
 
 function renderOrderStatus() {
     elements.orderNumber.textContent = currentOrder.orderNumber;
-    elements.deliveryUnit.textContent = currentOrder.unitNumber;
 
-    // Order type
-    const isPickup = currentOrder.orderType === 'pickup';
-    document.getElementById('status-order-type').textContent = isPickup ? 'Pick Up' : 'Delivery';
-    document.getElementById('status-unit-label').textContent = isPickup ? 'Unit' : 'Delivering to';
+    const isDineIn = currentOrder.orderType === 'dine-in';
+    document.getElementById('status-order-type').textContent = isDineIn ? '🍽️ Dine-in' : '🥡 Takeout';
+    document.getElementById('status-unit-label').textContent = isDineIn ? 'Table' : 'Name';
+    document.getElementById('delivery-unit').textContent = currentOrder.unitNumber;
 
-    // Payment method
     const payLabel = currentOrder.paymentMethod === 'gcash' ? 'GCash' : 'Cash';
     document.getElementById('status-payment').textContent = payLabel;
 
-    // Dynamic prep time from restaurant settings
     if (restaurantSettings && restaurantSettings.prep_time_minutes) {
         const min = restaurantSettings.prep_time_minutes;
         const max = min + 10;
@@ -831,16 +936,14 @@ function updateStatusUI(step, text, icon, message) {
     elements.statusText.textContent = text;
     elements.statusIcon.textContent = icon;
     elements.statusMessage.textContent = message;
-    
-    // Update progress bar
+
     const progress = ((step - 1) / 3) * 100;
     elements.progressFill.style.width = `${progress}%`;
-    
-    // Update steps
+
     document.querySelectorAll('.p-step').forEach((el, index) => {
         const stepNum = index + 1;
         el.classList.remove('active', 'completed');
-        
+
         if (stepNum === step) {
             el.classList.add('active');
         } else if (stepNum < step) {
@@ -864,7 +967,7 @@ function setupEventListeners() {
         }, 200);
     });
 
-    // Category tabs (delegated since tabs are dynamic)
+    // Category tabs
     const tabContainer = document.getElementById('category-tabs');
     if (tabContainer) {
         tabContainer.addEventListener('click', (e) => {
@@ -872,7 +975,7 @@ function setupEventListeners() {
             if (btn) filterMenu(btn.dataset.category);
         });
     }
-    
+
     // Menu item actions
     elements.menuItems.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-action="add"]');
@@ -885,38 +988,40 @@ function setupEventListeners() {
             openItemDetail(card.dataset.id);
         }
     });
-    
+
     // Cart item actions
     elements.cartItems.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         const cartItem = e.target.closest('.cart-item');
-        
+
         if (btn) {
-            const itemId = btn.dataset.id;
+            const encodedKey = btn.dataset.id;
+            const cartKey = decodeURIComponent(encodedKey);
             const action = btn.dataset.action;
-            
+
             if (action === 'increase') {
-                addToCart(itemId);
+                if (!cart[cartKey]) return;
+                cart[cartKey].quantity++;
+                renderMenu();
+                renderCart();
+                updateCartSummary();
             } else if (action === 'decrease') {
-                removeFromCart(itemId);
+                removeFromCart(cartKey);
             }
         } else if (cartItem) {
-            // Open edit modal when clicking on cart item
-            const itemId = cartItem.dataset.id;
-            openEditModal(itemId);
+            openEditModal(cartItem.dataset.id);
         }
     });
-    
+
     // Navigation
     elements.viewCartBtn.addEventListener('click', () => {
         renderCart();
         showScreen('cart');
     });
-    
+
     elements.backToMenuBtn.addEventListener('click', () => showScreen('menu'));
-    
     elements.browseMenuBtn.addEventListener('click', () => showScreen('menu'));
-    
+
     elements.newOrderBtn.addEventListener('click', () => {
         if (statusPollTimer) {
             clearInterval(statusPollTimer);
@@ -929,52 +1034,34 @@ function setupEventListeners() {
         updateCartSummary();
         showScreen('menu');
     });
-    
+
     elements.clearCartBtn.addEventListener('click', clearCart);
-    
+
     // Wizard navigation
     wizardElements.nextBtn.addEventListener('click', wizardNext);
     wizardElements.backBtn.addEventListener('click', wizardBack);
 
     // Place order
     elements.placeOrderBtn.addEventListener('click', placeOrder);
-    
-    // Unit number validation
-    elements.unitNumber.addEventListener('input', updatePlaceOrderState);
 
-    // Allergen acknowledgment
-    document.getElementById('allergen-ack').addEventListener('change', updatePlaceOrderState);
-
-    // Contact method toggle
-    document.getElementById('btn-contact-phone').addEventListener('click', () => {
-        contactMethod = 'phone';
-        document.getElementById('btn-contact-phone').classList.add('active');
-        document.getElementById('btn-contact-email').classList.remove('active');
-        document.getElementById('contact-phone-group').classList.remove('hidden');
-        document.getElementById('contact-email-group').classList.add('hidden');
-    });
-    document.getElementById('btn-contact-email').addEventListener('click', () => {
-        contactMethod = 'email';
-        document.getElementById('btn-contact-email').classList.add('active');
-        document.getElementById('btn-contact-phone').classList.remove('active');
-        document.getElementById('contact-email-group').classList.remove('hidden');
-        document.getElementById('contact-phone-group').classList.add('hidden');
+    // Order type toggle — Dine-in
+    document.getElementById('btn-dinein').addEventListener('click', () => {
+        orderType = 'dine-in';
+        document.getElementById('btn-dinein').classList.add('active');
+        document.getElementById('btn-takeout').classList.remove('active');
+        document.getElementById('table-number-group').classList.remove('hidden');
+        document.getElementById('phone-number-group').classList.add('hidden');
+        document.getElementById('cutlery-section').classList.add('hidden');
     });
 
-    // Order type toggle
-    document.getElementById('btn-delivery').addEventListener('click', () => {
-        orderType = 'delivery';
-        document.getElementById('btn-delivery').classList.add('active');
-        document.getElementById('btn-pickup').classList.remove('active');
-        document.getElementById('details-heading').textContent = 'Delivery Details';
-        document.getElementById('notes-group').classList.remove('hidden');
-    });
-    document.getElementById('btn-pickup').addEventListener('click', () => {
-        orderType = 'pickup';
-        document.getElementById('btn-pickup').classList.add('active');
-        document.getElementById('btn-delivery').classList.remove('active');
-        document.getElementById('details-heading').textContent = 'Pick Up Details';
-        document.getElementById('notes-group').classList.add('hidden');
+    // Order type toggle — Takeout
+    document.getElementById('btn-takeout').addEventListener('click', () => {
+        orderType = 'takeout';
+        document.getElementById('btn-takeout').classList.add('active');
+        document.getElementById('btn-dinein').classList.remove('active');
+        document.getElementById('table-number-group').classList.add('hidden');
+        document.getElementById('phone-number-group').classList.remove('hidden');
+        document.getElementById('cutlery-section').classList.remove('hidden');
     });
 
     // Payment method toggle
@@ -986,6 +1073,7 @@ function setupEventListeners() {
         document.getElementById('gcash-info').classList.add('hidden');
         updatePlaceOrderState();
     });
+
     document.getElementById('btn-gcash').addEventListener('click', () => {
         paymentMethod = 'gcash';
         document.getElementById('btn-gcash').classList.add('active');
@@ -995,7 +1083,6 @@ function setupEventListeners() {
         updatePlaceOrderState();
     });
 
-    // GCash reference number validation
     document.getElementById('gcash-ref').addEventListener('input', updatePlaceOrderState);
 
     // Cutlery toggle
@@ -1004,19 +1091,20 @@ function setupEventListeners() {
         document.getElementById('btn-no-cutlery').classList.add('active');
         document.getElementById('btn-with-cutlery').classList.remove('active');
     });
+
     document.getElementById('btn-with-cutlery').addEventListener('click', () => {
         cutleryPreference = 'with';
         document.getElementById('btn-with-cutlery').classList.add('active');
         document.getElementById('btn-no-cutlery').classList.remove('active');
     });
-    
+
     // Modal actions
     elements.closeModalBtn.addEventListener('click', closeEditModal);
     elements.modalOverlay.addEventListener('click', closeEditModal);
-    
+
     elements.qtyDecreaseBtn.addEventListener('click', () => updateEditQuantity(-1));
     elements.qtyIncreaseBtn.addEventListener('click', () => updateEditQuantity(1));
-    
+
     elements.removeItemBtn.addEventListener('click', removeItemFromModal);
     elements.saveChangesBtn.addEventListener('click', saveEditChanges);
 
@@ -1024,10 +1112,37 @@ function setupEventListeners() {
     elements.detailCloseBtn.addEventListener('click', closeItemDetail);
     elements.detailOverlay.addEventListener('click', closeItemDetail);
     elements.detailAddBtn.addEventListener('click', () => {
-        if (detailItemId) {
+        if (!detailItemId) return;
+
+        const item = menuItems.find(m => String(m.id) === String(detailItemId));
+        if (!item) return;
+
+        const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+
+        if (hasVariants) {
+            // Validate all required groups have a selection
+            const missing = item.variants.some((group, gi) =>
+                group.required && detailSelectedVariants[gi] === undefined
+            );
+            if (missing) {
+                alert('Please make all required selections before adding to cart.');
+                return;
+            }
+
+            const price = calcDetailPrice(item);
+            const variantParts = item.variants.map((group, gi) => {
+                const oi = detailSelectedVariants[gi];
+                return oi !== undefined ? group.options[oi].label : null;
+            }).filter(Boolean);
+            const variantLabel = variantParts.join(', ');
+            const variantSig = variantParts.join(',');
+
+            addVariantItemToCart(detailItemId, price, variantLabel, variantSig);
+        } else {
             addToCart(detailItemId);
-            closeItemDetail();
         }
+
+        closeItemDetail();
     });
 }
 

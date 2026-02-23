@@ -89,7 +89,8 @@ function renderOrderCard(order) {
     const items = order.items || [];
 
     const itemsHtml = items.map(item => {
-        let line = `<li><span><span class="qty">${item.quantity}x</span> ${item.name}</span><span>${formatPrice(item.price * item.quantity)}</span></li>`;
+        const variantStr = item.variant_label ? ` <span style="font-size:0.75rem;color:#6B6575;font-weight:400">(${item.variant_label})</span>` : '';
+        let line = `<li><span><span class="qty">${item.quantity}x</span> ${item.name}${variantStr}</span><span>${formatPrice(item.price * item.quantity)}</span></li>`;
         if (item.notes) {
             line += `<li class="item-notes">${item.notes}</li>`;
         }
@@ -100,24 +101,29 @@ function renderOrderCard(order) {
         ? `<div class="order-notes">${order.delivery_notes}</div>`
         : '';
 
-    const cutleryHtml = order.cutlery
-        ? `<div class="order-cutlery">🍴 With Cutlery</div>`
-        : `<div class="order-cutlery no-cutlery">No Cutlery</div>`;
-
-    const orderTypeLabel = order.order_type === 'pickup' ? '🏪 Pick Up' : '🚚 Delivery';
+    const isDineIn = order.order_type === 'dine-in';
+    const orderTypeLabel = isDineIn ? '🍽️ Dine-in' : '🥡 Takeout';
+    const unitDisplay = isDineIn ? `Table ${order.unit_number}` : order.unit_number;
     const paymentLabel = order.payment_method === 'gcash' ? '📱 GCash' : '💵 Cash';
     const gcashRefHtml = order.payment_method === 'gcash' && order.gcash_ref
         ? `<div class="order-gcash-ref">Ref: ${order.gcash_ref}</div>`
+        : '';
+
+    // Cutlery only relevant for takeout
+    const cutleryHtml = !isDineIn
+        ? (order.cutlery
+            ? `<div class="order-cutlery">🍴 With Cutlery</div>`
+            : `<div class="order-cutlery no-cutlery">No Cutlery</div>`)
         : '';
 
     return `
         <div class="order-card" data-id="${order.id}">
             <div class="order-top">
                 <span class="order-number">#${order.order_number}</span>
-                <span class="order-unit">Unit ${order.unit_number}</span>
+                <span class="order-unit">${unitDisplay}</span>
             </div>
             <div class="order-tags">
-                <span class="order-tag ${order.order_type === 'pickup' ? 'tag-pickup' : 'tag-delivery'}">${orderTypeLabel}</span>
+                <span class="order-tag ${isDineIn ? 'tag-dinein' : 'tag-takeout'}">${orderTypeLabel}</span>
                 <span class="order-tag ${order.payment_method === 'gcash' ? 'tag-gcash' : 'tag-cash'}">${paymentLabel}</span>
             </div>
             ${gcashRefHtml}

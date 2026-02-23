@@ -3,7 +3,7 @@ import uuid
 from fasthtml.common import *
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from frontend.pages.tenant import tenant_page
+from frontend.pages.customer import customer_page
 from frontend.pages.staff import staff_page
 from frontend.pages.admin import admin_page
 from backend.services.supabase import (
@@ -44,7 +44,7 @@ def menu_api():
     return JSONResponse(get_menu_items())
 
 
-# --- Settings (public — tenant needs to check accepting status) ---
+# --- Settings (public — customer needs to check accepting status) ---
 
 @rt("/api/settings")
 def settings_api():
@@ -78,7 +78,7 @@ async def create_order_api(request: Request):
     email = body.get("email")
     delivery_notes = body.get("delivery_notes")
     cutlery = body.get("cutlery", False)
-    order_type = body.get("order_type", "delivery")
+    order_type = body.get("order_type", "dine-in")
     payment_method = body.get("payment_method", "cash")
     gcash_ref = body.get("gcash_ref")
 
@@ -202,7 +202,12 @@ async def admin_create_category_api(request: Request):
         return JSONResponse({"error": "Name and display name are required"}, status_code=400)
     body["name"] = name
     body["display_name"] = display_name
-    cat = create_category(body)
+    try:
+        cat = create_category(body)
+    except Exception as e:
+        if "23505" in str(e):
+            return JSONResponse({"error": f"A category named '{display_name}' already exists."}, status_code=409)
+        return JSONResponse({"error": "Failed to create category"}, status_code=500)
     if not cat:
         return JSONResponse({"error": "Failed to create category"}, status_code=500)
     return JSONResponse(cat, status_code=201)
@@ -217,7 +222,12 @@ async def admin_update_category_api(cat_id: str, request: Request):
         body["name"] = (body["name"] or "").strip().lower().replace(" ", "-")
     if "display_name" in body:
         body["display_name"] = (body["display_name"] or "").strip()
-    cat = update_category(cat_id, body)
+    try:
+        cat = update_category(cat_id, body)
+    except Exception as e:
+        if "23505" in str(e):
+            return JSONResponse({"error": "A category with that name already exists."}, status_code=409)
+        return JSONResponse({"error": "Failed to update category"}, status_code=500)
     if not cat:
         return JSONResponse({"error": "Category not found"}, status_code=404)
     return JSONResponse(cat)
@@ -325,8 +335,8 @@ def admin_advance_order_api(order_id: int, request: Request):
 # --- Pages ---
 
 @rt("/")
-def tenant():
-    return tenant_page()
+def customer():
+    return customer_page()
 
 @rt("/staff")
 def staff():

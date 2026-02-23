@@ -1,18 +1,15 @@
 ================================================================================
                         THE ZITAN - APPLICATION DOCUMENTATION
+                        Tilapilon Cafe - APP DOCUMENTATION
                      In-House Condominium Food Ordering System
 ================================================================================
 
 1. OVERVIEW
 --------------------------------------------------------------------------------
 
-The Zitan is a private food ordering and restaurant operations system built
-for a condominium-based restaurant. It allows tenants (residents) to order
-food for delivery to their unit or for pickup, and gives the restaurant owner
-and kitchen staff tools to manage orders, menu items, and daily operations.
+Tilapilon Cafe is an in-house food ordering web application built exclusively with Python FastHTML. It provides a complete end-to-end solution for a single restaurant (The Tilapilon Cafe). Customers can order for dine-in at their table or for takeout, and the restaurant owner and kitchen staff have tools to manage orders, menu items, and daily operations.
 
-This is NOT a marketplace or multi-vendor platform. It is a single-restaurant,
-single-building ordering system designed to be simple, fast, and reliable.
+This is NOT a marketplace or multi-vendor platform. It is a single-restaurant ordering system designed to be simple, fast, and reliable.
 
 
 2. USERS & ROLES
@@ -20,9 +17,10 @@ single-building ordering system designed to be simple, fast, and reliable.
 
 There are three types of users:
 
-  TENANTS (Residents)
+  CUSTOMERS
     - Access the ordering page at: /
     - Browse the menu, add items to cart, and place orders
+    - Choose Dine-in (eat at table) or Takeout (take food to go)
     - Track order status in real time
     - No login or account required
 
@@ -69,18 +67,18 @@ There are three types of users:
   |
   |-- frontend/
   |   |-- pages/
-  |       |-- tenant.py               Tenant ordering page (HTML structure)
+  |       |-- customer.py             Customer ordering page (HTML structure)
   |       |-- staff.py                Kitchen dashboard page (HTML structure)
   |       |-- admin.py                Admin dashboard page (HTML structure)
   |
   |-- static/
       |-- css/
-      |   |-- tenant.css              Styles for the tenant ordering page
+      |   |-- customer.css            Styles for the customer ordering page
       |   |-- staff.css               Styles for the kitchen dashboard
       |   |-- admin.css               Styles for the admin dashboard
       |
       |-- js/
-      |   |-- tenant.js               Client-side logic for tenant ordering
+      |   |-- customer.js             Client-side logic for customer ordering
       |   |-- staff.js                Client-side logic for kitchen dashboard
       |   |-- admin.js                Client-side logic for admin dashboard
       |
@@ -95,13 +93,13 @@ There are three types of users:
   orders
     - id                  (int, auto-increment, primary key)
     - order_number        (int, random 4-digit number)
-    - tracking_token      (uuid, for tenant order tracking)
-    - unit_number         (text, e.g., "12A")
+    - tracking_token      (uuid, for customer order tracking)
+    - unit_number         (text, table number for dine-in e.g. "3", or customer name for takeout)
     - phone_number        (text, optional)
     - email               (text, optional)
     - delivery_notes      (text, optional)
     - cutlery             (boolean, default false)
-    - order_type          (text: "delivery" or "pickup")
+    - order_type          (text: "dine-in" or "takeout")
     - payment_method      (text: "cash" or "gcash")
     - gcash_ref           (text, optional, GCash reference number)
     - items               (jsonb, array of ordered items)
@@ -114,9 +112,14 @@ There are three types of users:
     - id                  (uuid, primary key)
     - name                (text)
     - description         (text, optional)
-    - price               (numeric)
+    - price               (numeric, base/minimum price)
     - category            (text, references category name)
     - image_url           (text, optional)
+    - variants            (jsonb, optional — array of option groups; null = no variants)
+                           e.g. [{ "name": "Size", "required": true,
+                                    "options": [{ "label": "Small", "price_add": 0 },
+                                                { "label": "Large", "price_add": 20 }] }]
+                           Final price = base price + sum of selected options' price_add.
     - is_available        (boolean, default true)
     - created_at          (timestamp)
 
@@ -153,6 +156,8 @@ There are three types of users:
       Body: { unit_number, items, total, phone_number?, email?,
               delivery_notes?, cutlery?, order_type?, payment_method?,
               gcash_ref? }
+      Notes: For dine-in, unit_number = table number and email = customer name.
+             For takeout, unit_number = customer name and phone_number = contact.
       Returns 503 if restaurant is not accepting orders.
 
     GET  /api/orders
@@ -162,7 +167,7 @@ There are three types of users:
       Returns a single order by ID.
 
     GET  /api/orders/track/{token}
-      Returns tenant-safe order data by tracking token.
+      Returns customer-safe order data by tracking token.
 
     POST /api/orders/{order_id}/advance
       Advances the order to the next status in the lifecycle.
@@ -248,7 +253,7 @@ There are three types of users:
     5. All admin API calls include the token as: Authorization: Bearer <token>
     6. Tokens are invalidated when the server restarts
 
-  Staff and tenant pages require no authentication.
+  Staff and customer pages require no authentication.
 
 
 9. ENVIRONMENT VARIABLES
@@ -294,8 +299,11 @@ There are three types of users:
     - Cart summary bar (item count, total)
     - 4-step order wizard:
         Step 1: Review cart (items, subtotal, total)
-        Step 2: Delivery details (order type, unit number, contact, notes)
-        Step 3: Preferences (allergen acknowledgment, cutlery request)
+        Step 2: Order type — Dine-in 🍽️ or Takeout 🥡
+        Step 3: Respondent details (conditional based on order type)
+                Dine-in: table number (required) + name (required) + notes (optional)
+                Takeout:  name (required) + phone (optional) + notes (optional)
+                Both:     allergen acknowledgment; cutlery request for takeout only
         Step 4: Payment method (Cash or GCash with reference number)
     - Order status tracking screen with progress bar
     - "Order Again" button after delivery
@@ -346,8 +354,9 @@ There are three types of users:
 13. DESIGN NOTES
 --------------------------------------------------------------------------------
 
-  - Brand color: Purple (#6A1B9A)
-  - Accent color: Green (#2E7D32)
+  - Brand color: Primary Dark Brown (#3E2723)
+  - Background color: Warm Beige (#C9C1AF)
+  - Surface panel color: Light Cream (#E8E2D6)
   - CSS variables defined in :root for consistent theming
   - Mobile-first, responsive design
   - Touch-friendly buttons and controls

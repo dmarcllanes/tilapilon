@@ -1,0 +1,46 @@
+-- ============================================================
+--  MIGRATION 03 — ADD VARIANTS TO MENU ITEMS
+-- ============================================================
+--
+--  WHEN TO RUN
+--  ─────────────────────
+--  Run this ONLY if you have an existing `menu_items` table
+--  that does not yet have a `variants` column.
+--
+--  If you are starting fresh, run schema.sql instead.
+--
+--  WHAT THIS DOES
+--  ─────────────────────
+--  Adds the `variants` JSONB column to `menu_items`.
+--  Items without options keep variants = NULL (no changes needed).
+--  Items with options are configured through the Admin dashboard.
+--
+--  VARIANTS FORMAT
+--  ─────────────────────
+--  [
+--    {
+--      "name": "Size",
+--      "required": true,
+--      "options": [
+--        { "label": "Small",  "price_add": 0  },
+--        { "label": "Medium", "price_add": 15 },
+--        { "label": "Large",  "price_add": 30 }
+--      ]
+--    },
+--    {
+--      "name": "Temperature",
+--      "required": false,
+--      "options": [
+--        { "label": "Hot",  "price_add": 0 },
+--        { "label": "Cold", "price_add": 0 }
+--      ]
+--    }
+--  ]
+--
+--  `price` on menu_items = base (minimum) price.
+--  Final customer price  = price + sum of chosen options' price_add.
+--  The resolved price and variant label are saved in orders.items[].
+--
+-- ============================================================
+
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variants JSONB DEFAULT NULL;
